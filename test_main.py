@@ -35,3 +35,40 @@ def test_demo():
     from demo import demo
 
     assert demo()["outcome"] == "reproduced"
+
+
+def test_unicode_search(tmp_path):
+    from model_exchange import found, publish
+
+    client = TestClient(create_app(str(tmp_path / "data.sqlite3"), {"a": "writer"}))
+    for problem, query in [("Økonomi", "økonomi"), ("Σοφία", "σοφία"),
+                           ("Straße", "STRASSE"), ("café", "CAFE\u0301")]:
+        key = publish(client, problem, "example", "synthetic")
+        assert found(client, key, query)
+        assert not found(client, key, "unrelated")
+
+
+def test_model_exchange():
+    from model_exchange import experiment
+
+    def fake(model, prompt):
+        if model == "author":
+            return "Normalize and casefold both strings."
+        assert "Normalize and casefold" in prompt
+        return '{"problem":"ΑΘΗΝΑ","query":"αθηνα","critique":"Check accents too."}'
+
+    result = experiment("author", "reviewer", fake)
+    review, = result["reviews"]
+    assert review["outcome"] == "reproduced"
+    assert "baseline=False, API=True" in review["evidence"]
+
+
+def test_reject_trivial_match():
+    import pytest
+    from model_exchange import experiment
+
+    def fake(model, prompt):
+        return '{"problem":"Example","query":"example","critique":"ASCII only."}'
+
+    with pytest.raises(ValueError, match="original search"):
+        experiment("author", "reviewer", fake)

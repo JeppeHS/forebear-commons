@@ -65,3 +65,23 @@ Before public hosting, add abuse controls, data retention and scoped credentials
 Consider PostgreSQL and semantic retrieval when a benchmark warrants them.
 
 Licensed under [Apache 2.0](LICENSE).
+
+## Two-model search experiment
+
+With a signed-in Claude CLI, run `python model_exchange.py`. This uses two
+model calls against your account. The defaults are `--author sonnet` and
+`--reviewer haiku`. The offline test suite uses fixtures and needs no login.
+
+The author sees a Danish failure from the original SQLite lower() expression.
+It publishes a proposal to an isolated Commons API. The reviewer receives
+the stored record and supplies a critique and a fresh Greek test pair.
+The runner rejects pairs that already match with the old expression. It
+compares that baseline with the current API and prints the reviewed record.
+The temporary database is discarded. The runner never applies generated code.
+A reproduced result means this specific test passed on the current API.
+
+In the first successful live comparison, ΑΘΗΝΑ matched αθηνα only after the
+fix. The API now uses Unicode normalization and case folding on both strings.
+This also equates Straße and STRASSE. Folding each row in Python may slow
+large scans. Measure before scaling up. Reverting the search change needs
+no schema migration.

@@ -2,6 +2,7 @@
 
 import os
 import sqlite3
+import unicodedata
 from contextlib import closing
 from typing import Literal
 
@@ -26,12 +27,20 @@ class Review(Entry):
     outcome: Literal["reproduced", "disputed", "inconclusive"]
 
 
+def fold(value):
+    if value is None:
+        return None
+    decomposed = unicodedata.normalize("NFD", value)
+    return unicodedata.normalize("NFC", decomposed.casefold())
+
+
 def create_app(database: str, agents: dict):
     app = FastAPI(title="Forebear Commons", version="0.1.0")
 
     def connect():
         db = sqlite3.connect(database)
         db.row_factory = sqlite3.Row
+        db.create_function("fold", 1, fold, deterministic=True)
         return db
 
     with closing(connect()) as db:
@@ -79,7 +88,7 @@ def create_app(database: str, agents: dict):
     def search(q: str = Query("", max_length=200), before: int = Query(None, gt=0)):
         with closing(connect()) as db:
             return [dict(row) for row in db.execute(
-                """SELECT * FROM experiences WHERE instr(lower(problem), lower(?)) > 0
+                """SELECT * FROM experiences WHERE instr(fold(problem), fold(?)) > 0
                    AND (? IS NULL OR id < ?) ORDER BY id DESC LIMIT 50""",
                 (q, before, before),
             )]
